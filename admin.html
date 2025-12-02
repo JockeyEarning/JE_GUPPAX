@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Defi Taskers Admin Panel</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #f8f9fa;
+            --text-primary: #212529;
+            --text-secondary: #6c757d;
+            --bg-color: #f4f7f6;
+            --card-color: #ffffff;
+            --border-color: #e9ecef;
+            --success-color: #28a745;
+            --error-color: #dc3545;
+            --warning-color: #ffc107;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-primary);
+            font-family: 'Poppins', sans-serif; display: flex;
+            min-height: 100vh; -webkit-font-smoothing: antialiased;
+        }
+        .admin-layout { display: flex; width: 100%; }
+
+        .sidebar-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); z-index: 999;
+        }
+        .sidebar-overlay.show { display: block; }
+        .sidebar {
+            width: 260px; background: var(--card-color); border-right: 1px solid var(--border-color);
+            display: flex; flex-direction: column; transition: transform 0.3s ease-in-out;
+            position: fixed; top: 0; left: 0; height: 100%; z-index: 1000; transform: translateX(-100%);
+        }
+        .sidebar.show { transform: translateX(0); }
+        .sidebar-header { padding: 1.5rem; font-size: 1.5rem; font-weight: 700; color: var(--primary-color); border-bottom: 1px solid var(--border-color); }
+        .sidebar-nav { flex-grow: 1; padding: 1rem 0; }
+        .sidebar-nav a { display: flex; align-items: center; gap: 1rem; padding: 0.9rem 1.5rem; color: var(--text-secondary); text-decoration: none; font-weight: 500; border-left: 3px solid transparent; transition: all 0.2s ease; }
+        .sidebar-nav a:hover { background-color: var(--secondary-color); color: var(--primary-color); }
+        .sidebar-nav a.active { background-color: #e9f2ff; color: var(--primary-color); border-left-color: var(--primary-color); font-weight: 600; }
+        .sidebar-nav a .icon { width: 20px; text-align: center; }
+
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; overflow-y: auto; width: 100%; }
+        .top-navbar { display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem; background: var(--card-color); border-bottom: 1px solid var(--border-color); }
+        .top-navbar .logo-text { font-size: 1.5rem; font-weight: 700; color: var(--primary-color); }
+        .mobile-menu-toggle { display: block; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--primary-color); }
+        .page-content { padding: 2rem; flex-grow: 1; }
+        .view { display: none; animation: fadeIn 0.4s ease-out; }
+        .view.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; translateY(0); } }
+        
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; }
+        .dashboard-header h1 { margin: 0; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; }
+        .stat-card { background: var(--card-color); border-radius: 12px; padding: 1.5rem; box-shadow: var(--shadow); }
+        .stat-card .icon { font-size: 1.5rem; color: var(--primary-color); background: #e9f2ff; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; }
+        .stat-card .value { font-size: 2rem; font-weight: 700; margin: 0; }
+        .stat-card .label { font-size: 0.9rem; color: var(--text-secondary); margin: 0; }
+
+        .search-bar { display: flex; align-items: center; background: var(--card-color); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.5rem 1rem; margin-bottom: 1.5rem; }
+        .search-bar .fa-search { color: var(--text-secondary); margin-right: 0.75rem; }
+        .search-bar input { flex-grow: 1; border: none; background: none; font-size: 1rem; color: var(--text-primary); outline: none; }
+        
+        .table-container { background: var(--card-color); border-radius: 12px; box-shadow: var(--shadow); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 1rem 1.25rem; text-align: left; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
+        thead { background: var(--secondary-color); }
+        th { font-weight: 600; font-size: 0.9rem; }
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr.blocked { background-color: #ffebee; opacity: 0.7; }
+        .status-badge { padding: 4px 10px; border-radius: 15px; font-size: 0.8rem; font-weight: 600; color: white; text-transform: capitalize; }
+        .status-pending { background-color: var(--warning-color); }
+        .status-completed, .status-approved, .status-active { background-color: var(--success-color); }
+        .status-failed, .status-rejected, .status-blocked, .status-inactive { background-color: var(--error-color); }
+        .action-buttons button { border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; margin-right: 5px; color: white; font-size: 0.9rem; transition: opacity 0.2s; }
+        .btn-approve { background-color: var(--success-color); }
+        .btn-reject { background-color: var(--error-color); }
+        .btn-delete { background-color: var(--text-secondary); }
+        .btn-edit { background-color: var(--primary-color); }
+
+        .form-card { background: var(--card-color); padding: 2rem; border-radius: 12px; box-shadow: var(--shadow); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+        .input-group { display: flex; flex-direction: column; }
+        .input-group label { margin-bottom: 0.5rem; color: var(--text-secondary); font-size: 0.9rem; }
+        .input-field { padding: 0.8rem 1rem; border: 1px solid var(--border-color); border-radius: 8px; font-size: 1rem; }
+        textarea.input-field { min-height: 100px; resize: vertical; }
+        .btn { padding: 0.7rem 1.2rem; border-radius: 8px; border: none; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; }
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-secondary { background-color: var(--secondary-color); color: var(--text-primary); }
+        .modal-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1001; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; }
+        .modal-content { background: var(--card-color); padding: 2rem; border-radius: 12px; box-shadow: var(--shadow); max-width: 500px; width: 90%; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { margin: 0; }
+        .modal-header .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; }
+        .toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 1002; }
+        .toast { color: white; padding: 12px 20px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); opacity: 0; transform: translateY(20px); transition: all 0.3s ease; margin-top: 10px;}
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.success { background-color: var(--success-color); }
+        .toast.error { background-color: var(--error-color); }
+
+        @media (min-width: 992px) { .sidebar { position: fixed; transform: translateX(0); } .main-content { margin-left: 260px; } .mobile-menu-toggle { display: none; } .sidebar-overlay { display: none !important; } }
+        @media (max-width: 576px) { .form-grid { grid-template-columns: 1fr; } .top-navbar, .page-content { padding: 1rem; } }
+    </style>
+</head>
+<body>
+    <div class="admin-layout">
+        <div class="sidebar-overlay" id="sidebar-overlay"></div>
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">Defi TASKER</div>
+            <nav class="sidebar-nav">
+                <a href="#" class="nav-link active" data-view="dashboard"><i class="icon fa-solid fa-tachometer-alt"></i> Dashboard</a>
+                <a href="#" class="nav-link" data-view="users"><i class="icon fa-solid fa-users"></i> User Management</a>
+                <a href="#" class="nav-link" data-view="deposits"><i class="icon fa-solid fa-wallet"></i> Deposits</a>
+                <a href="#" class="nav-link" data-view="withdrawals"><i class="icon fa-solid fa-paper-plane"></i> Withdrawals</a>
+                <a href="#" class="nav-link" data-view="ads"><i class="icon fa-solid fa-bullhorn"></i> Advertisements</a>
+                <a href="#" class="nav-link" data-view="tasks"><i class="icon fa-solid fa-tasks"></i> Task Management</a>
+                <a href="#" class="nav-link" data-view="settings"><i class="icon fa-solid fa-cog"></i> Settings</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-navbar">
+                <button class="mobile-menu-toggle" id="mobile-menu-toggle"><i class="fa-solid fa-bars"></i></button>
+                <div class="logo-text">Defi TASKER Admin</div>
+            </header>
+            <div class="page-content">
+                <section id="dashboard-view" class="view active">
+                    <div class="dashboard-header"><h1>Dashboard</h1></div>
+                    <div class="stats-grid">
+                        <div class="stat-card"><div class="icon"><i class="fa-solid fa-users"></i></div><div id="stat-total-users" class="value">0</div><div class="label">Total Users</div></div>
+                        <div class="stat-card"><div class="icon"><i class="fa-solid fa-wallet"></i></div><div id="stat-pending-deposits" class="value">0</div><div class="label">Pending Deposits</div></div>
+                        <div class="stat-card"><div class="icon fa-solid fa-paper-plane"></div><div id="stat-pending-withdrawals" class="value">0</div><div class="label">Pending Withdrawals</div></div>
+                        <div class="stat-card"><div class="icon"><i class="fa-solid fa-bullhorn"></i></div><div id="stat-pending-ads" class="value">0</div><div class="label">Pending Ads</div></div>
+                        <div class="stat-card"><div class="icon"><i class="fa-solid fa-tasks"></i></div><div id="stat-active-tasks" class="value">0</div><div class="label">Active Tasks</div></div>
+                        <div class="stat-card"><div class="icon"><i class="fa-solid fa-check-circle"></i></div><div id="stat-total-orders" class="value">0</div><div class="label">Total Ad Orders</div></div>
+                    </div>
+                </section>
+                
+                <section id="users-view" class="view"><h1>User Management</h1><div class="search-bar"><i class="fa-solid fa-search"></i><input type="text" id="user-search-input" placeholder="Search by User ID or Username..."></div><div class="table-container"><table id="users-table"><thead><tr><th>User ID</th><th>Username</th><th>Balance (TON)</th><th>Status</th><th>Action</th></tr></thead><tbody></tbody></table></div></section>
+                <section id="deposits-view" class="view"><h1>Deposit Management</h1><div class="search-bar"><i class="fa-solid fa-search"></i><input type="text" id="deposit-search-input" placeholder="Search by User ID or TXID..."></div><div class="table-container"><table id="deposits-table"><thead><tr><th>User</th><th>Amount (TON)</th><th>TXID</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody></tbody></table></div></section>
+                <section id="withdrawals-view" class="view"><h1>Withdrawal Management</h1><div class="search-bar"><i class="fa-solid fa-search"></i><input type="text" id="withdrawal-search-input" placeholder="Search by User ID or Wallet Address..."></div><div class="table-container"><table id="withdrawals-table"><thead><tr><th>User</th><th>Wallet Address</th><th>Amount (TON)</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody></tbody></table></div></section>
+                <section id="ads-view" class="view"><h1>Advertisement Management</h1><div class="search-bar"><i class="fa-solid fa-search"></i><input type="text" id="ad-search-input" placeholder="Search by User ID or Link..."></div><div class="table-container"><table id="ads-table"><thead><tr><th>User</th><th>Link</th><th>Quantity</th><th>Cost (TON)</th><th>Status</th><th>Action</th></tr></thead><tbody></tbody></table></div></section>
+                <section id="tasks-view" class="view"><h1>Task Management</h1><div class="form-card" style="margin-bottom: 2rem;"><form id="task-form"><h2>Add New Task</h2><div class="form-grid"><div class="input-group"><label>Task Title</label><input type="text" id="task-title" class="input-field" required></div><div class="input-group"><label>Reward (TON)</label><input type="number" id="task-reward" class="input-field" step="0.001" required></div></div><div class="input-group" style="margin-top: 1rem;"><label>Task Link/Action</label><input type="text" id="task-link" class="input-field" required></div><button type="submit" class="btn btn-primary" style="margin-top: 1rem;">Add Task</button></form></div><div class="table-container"><table id="tasks-table"><thead><tr><th>Title</th><th>Reward</th><th>Status</th><th>Action</th></tr></thead><tbody></tbody></table></div></section>
+                
+                <section id="settings-view" class="view">
+                    <h1>Settings</h1>
+                    <div class="form-card">
+                        <div class="input-group" style="margin-bottom: 1rem;"><label for="setting-ad-reward">Reward per Ad View (TON)</label><input type="number" id="setting-ad-reward" class="input-field" step="0.001"></div>
+                        <div class="input-group" style="margin-bottom: 1rem;"><label for="setting-referral-commission">Referral Commission (%)</label><input type="number" id="setting-referral-commission" class="input-field" step="1" max="100"></div>
+                        <div class="input-group" style="margin-bottom: 1rem;"><label for="setting-daily-ads-limit">Daily Ads Limit per User</label><input type="number" id="setting-daily-ads-limit" class="input-field" step="1"></div>
+                        <div class="input-group" style="margin-bottom: 1rem;"><label for="setting-min-withdrawal">Minimum Withdrawal (TON)</label><input type="number" id="setting-min-withdrawal" class="input-field" step="0.1"></div>
+                        <button class="btn btn-primary" id="save-settings-btn">Save Settings</button>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+    <div class="modal-backdrop" id="edit-balance-modal"><div class="modal-content"><div class="modal-header"><h2>Edit Balance</h2><button class="close-btn" onclick="hideAllModals()">&times;</button></div><form id="edit-balance-form"><div class="input-group"><label>Amount to Add/Deduct (TON)</label><input type="number" id="balance-change-amount" class="input-field" placeholder="e.g., 10 or -5" step="any" required></div><div style="display: flex; gap: 1rem; margin-top: 1rem;"><button type="button" class="btn btn-secondary" onclick="hideAllModals()">Cancel</button><button type="submit" class="btn btn-primary">Update Balance</button></div></form></div></div>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // This is the SAME Firebase config as your user panel (index.html).
+    // The connection is already correct.
+    const firebaseConfig = {
+      apiKey: "AIzaSyAwN1eOlAtXl-tr1tUqcNKApeVQnTMNfOk",
+      authDomain: "defittestingbot.firebaseapp.com",
+      projectId: "defittestingbot",
+      storageBucket: "defittestingbot.firebasestorage.app",
+      messagingSenderId: "664983997762",
+      appId: "1:664983997762:web:5f28542cb0e0889a264cdb",
+      measurementId: "G-VXD6C9D70R"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    let editingUserId = null;
+    let allUsers = {}, allTransactions = {}, allAds = {}, allTasks = {};
+
+    const sidebar = document.getElementById('sidebar'), overlay = document.getElementById('sidebar-overlay');
+    function toggleSidebar(show) { sidebar.classList.toggle('show', show); overlay.classList.toggle('show', show); }
+    
+    function setupEventListeners() {
+        document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', e => { e.preventDefault(); showView(e.currentTarget.dataset.view); if (window.innerWidth <= 992) toggleSidebar(false); }));
+        document.getElementById('mobile-menu-toggle').addEventListener('click', () => toggleSidebar(true));
+        overlay.addEventListener('click', () => toggleSidebar(false));
+        document.getElementById('edit-balance-form').addEventListener('submit', handleUpdateBalance);
+        document.getElementById('task-form').addEventListener('submit', handleSaveTask);
+        document.getElementById('save-settings-btn').addEventListener('click', handleSaveSettings);
+        
+        document.getElementById('user-search-input').addEventListener('input', e => renderUsers(e.target.value));
+        document.getElementById('deposit-search-input').addEventListener('input', e => renderDeposits(e.target.value));
+        document.getElementById('withdrawal-search-input').addEventListener('input', e => renderWithdrawals(e.target.value));
+        document.getElementById('ad-search-input').addEventListener('input', e => renderAds(e.target.value));
+        
+        document.body.addEventListener('click', handleTableAction);
+    }
+
+    function showView(viewId) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(`${viewId}-view`).classList.add('active');
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        document.querySelector(`.nav-link[data-view="${viewId}"]`).classList.add('active');
+        document.querySelectorAll('.search-bar input').forEach(input => input.value = '');
+    }
+
+    function showToast(message, type = 'success') { const c = document.getElementById('toast-container'); if(!c) return; const t = document.createElement('div'); t.className = `toast show ${type}`; t.textContent = message; c.appendChild(t); setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 3000); }
+    
+    function listenToData() {
+        db.ref('users').on('value', s => { allUsers = s.val() || {}; renderDashboard(); if(document.getElementById('users-view').classList.contains('active')) renderUsers(); });
+        db.ref('transactions').on('value', s => { allTransactions = s.val() || {}; renderDashboard(); if(document.getElementById('deposits-view').classList.contains('active')) renderDeposits(); if(document.getElementById('withdrawals-view').classList.contains('active')) renderWithdrawals(); });
+        db.ref('ads').on('value', s => { allAds = s.val() || {}; renderDashboard(); if(document.getElementById('ads-view').classList.contains('active')) renderAds(); });
+        db.ref('tasks').on('value', s => { allTasks = s.val() || {}; renderDashboard(); if(document.getElementById('tasks-view').classList.contains('active')) renderTasks(); });
+        renderSettings();
+    }
+
+    function renderDashboard() {
+        const txArray = Object.values(allTransactions);
+        document.getElementById('stat-total-users').textContent = Object.keys(allUsers).length;
+        document.getElementById('stat-pending-deposits').textContent = txArray.filter(t=>t.type==='deposit' && t.status==='pending').length;
+        document.getElementById('stat-pending-withdrawals').textContent = txArray.filter(t=>t.type==='withdrawal' && t.status==='pending').length;
+        document.getElementById('stat-pending-ads').textContent = Object.values(allAds).filter(ad => ad.status === 'pending').length;
+        document.getElementById('stat-active-tasks').textContent = Object.values(allTasks).filter(t => t.status === 'active').length;
+        document.getElementById('stat-total-orders').textContent = Object.keys(allAds).length;
+    }
+
+    function renderUsers(searchTerm = '') { const tbody = document.querySelector('#users-table tbody'); tbody.innerHTML = ''; const term = searchTerm.toLowerCase(); const filtered = Object.values(allUsers).filter(u => u.id.toString().includes(term) || (u.username && u.username.toLowerCase().includes(term))); filtered.sort((a,b) => b.id - a.id).forEach(u => { const row = `
+        <tr class="${u.isBlocked ? 'blocked' : ''}">
+            <td>${u.id}</td><td>${u.username || 'N/A'}</td><td>${(u.balance || 0).toFixed(4)}</td>
+            <td><span class="status-badge status-${u.isBlocked ? 'blocked' : 'active'}">${u.isBlocked ? 'Blocked' : 'Active'}</span></td>
+            <td class="action-buttons">
+                <button class="btn-edit" data-action="edit-balance" data-id="${u.id}"><i class="fa fa-pencil"></i></button>
+                <button class="${u.isBlocked ? 'btn-approve' : 'btn-reject'}" data-action="toggle-block" data-id="${u.id}">${u.isBlocked ? 'Unblock' : 'Block'}</button>
+            </td></tr>`;
+        tbody.insertAdjacentHTML('beforeend', row); }); 
+    }
+    
+    function renderDeposits(searchTerm = '') { const tbody = document.querySelector('#deposits-table tbody'); tbody.innerHTML = ''; const term = searchTerm.toLowerCase(); const filtered = Object.values(allTransactions).filter(d => d.type === 'deposit' && (d.userId.toString().includes(term) || (d.txid && d.txid.toLowerCase().includes(term)))); filtered.sort((a,b) => b.date - a.date).forEach(d => { const row = `
+        <tr><td>${d.username} (#${d.userId})</td><td>${(d.amount || 0).toFixed(2)} TON</td><td>${(d.txid || 'N/A')}</td><td>${new Date(d.date).toLocaleString()}</td>
+            <td><span class="status-badge status-${d.status}">${d.status}</span></td>
+            <td class="action-buttons">${d.status === 'pending' ? `<button class="btn-approve" data-action="approve-deposit" data-id="${d.id}" data-user-id="${d.userId}" data-amount="${d.amount}">Approve</button><button class="btn-reject" data-action="reject-deposit" data-id="${d.id}">Reject</button>` : 'Processed'}</td>
+        </tr>`;
+        tbody.insertAdjacentHTML('beforeend', row); });
+    }
+    
+    function renderWithdrawals(searchTerm = '') { const tbody = document.querySelector('#withdrawals-table tbody'); tbody.innerHTML = ''; const term = searchTerm.toLowerCase(); const filtered = Object.values(allTransactions).filter(w => w.type === 'withdrawal' && (w.userId.toString().includes(term) || (w.wallet && w.wallet.toLowerCase().includes(term)))); filtered.sort((a,b) => b.date - a.date).forEach(w => { const row = `
+        <tr><td>${w.username} (#${w.userId})</td><td>${w.wallet}</td><td>${(w.amount || 0).toFixed(2)} TON</td><td>${new Date(w.date).toLocaleString()}</td>
+            <td><span class="status-badge status-${w.status}">${w.status}</span></td>
+            <td class="action-buttons">${w.status === 'pending' ? `<button class="btn-approve" data-action="approve-withdrawal" data-id="${w.id}">Approve</button><button class="btn-reject" data-action="reject-withdrawal" data-id="${w.id}" data-user-id="${w.userId}" data-amount="${w.amount}">Reject</button>` : 'Processed'}</td>
+        </tr>`;
+        tbody.insertAdjacentHTML('beforeend', row); });
+    }
+
+    function renderAds(searchTerm = '') { const tbody = document.querySelector('#ads-table tbody'); tbody.innerHTML = ''; const term = searchTerm.toLowerCase(); const filtered = Object.values(allAds).filter(a => a.userId.toString().includes(term) || (a.link && a.link.toLowerCase().includes(term))); filtered.sort((a,b) => b.date - a.date).forEach(a => { const row = `
+        <tr><td>${a.username} (#${a.userId})</td><td><a href="${a.link}" target="_blank">${a.link.substring(0,30)}...</a></td><td>${a.quantity}</td><td>${(a.cost || 0).toFixed(4)}</td>
+            <td><span class="status-badge status-${a.status}">${a.status}</span></td>
+            <td class="action-buttons">${a.status === 'pending' ? `<button class="btn-approve" data-action="approve-ad" data-id="${a.id}">Approve</button><button class="btn-reject" data-action="reject-ad" data-id="${a.id}" data-user-id="${a.userId}" data-cost="${a.cost}">Reject</button>` : `<button class="btn-delete" data-action="delete-ad" data-id="${a.id}"><i class="fa fa-trash"></i></button>`}</td>
+        </tr>`;
+        tbody.insertAdjacentHTML('beforeend', row); });
+    }
+
+    function renderTasks() { const tbody = document.querySelector('#tasks-table tbody'); tbody.innerHTML = ''; Object.values(allTasks).forEach(t => { const row = `
+        <tr><td>${t.title}</td><td>${t.reward} TON</td><td><span class="status-badge status-${t.status}">${t.status}</span></td>
+            <td class="action-buttons">
+                <button class="btn-primary" data-action="toggle-task" data-id="${t.id}">${t.status === 'active' ? 'Deactivate' : 'Activate'}</button>
+                <button class="btn-delete" data-action="delete-task" data-id="${t.id}"><i class="fa fa-trash"></i></button>
+            </td></tr>`;
+        tbody.insertAdjacentHTML('beforeend', row); });
+    }
+
+    function renderSettings() { db.ref('settings').once('value', s => { const settings = s.val(); if(settings){ document.getElementById('setting-ad-reward').value = settings.adReward; document.getElementById('setting-referral-commission').value = settings.referralCommission; document.getElementById('setting-daily-ads-limit').value = settings.dailyAdsLimit; document.getElementById('setting-min-withdrawal').value = settings.minWithdrawal; } }); }
+
+    function handleTableAction(e) {
+        const target = e.target.closest('[data-action]'); if (!target) return;
+        const { action, id, userId, amount, cost } = target.dataset;
+        
+        if (action === 'approve-deposit') { db.ref(`users/${userId}/balance`).transaction(bal => (bal||0)+parseFloat(amount)); db.ref(`transactions/${id}`).update({status: 'completed'}); showToast('Deposit Approved'); }
+        if (action === 'reject-deposit') { db.ref(`transactions/${id}`).update({status: 'failed'}); showToast('Deposit Rejected', 'error'); }
+        if (action === 'approve-withdrawal') { db.ref(`transactions/${id}`).update({status: 'completed'}); showToast('Withdrawal Approved'); }
+        if (action === 'reject-withdrawal') { db.ref(`users/${userId}/balance`).transaction(bal => (bal||0)+parseFloat(amount)); db.ref(`transactions/${id}`).update({status: 'failed'}); showToast('Withdrawal Rejected & Refunded', 'error'); }
+        if (action === 'approve-ad') { db.ref(`ads/${id}`).update({status: 'completed'}); showToast('Ad Approved'); }
+        if (action === 'reject-ad') { db.ref(`users/${userId}/balance`).transaction(bal => (bal||0)+parseFloat(cost)); db.ref(`ads/${id}`).update({status: 'failed'}); showToast('Ad Rejected & Refunded', 'error'); }
+        if (action === 'delete-ad') { if(confirm('Are you sure?')) {db.ref(`ads/${id}`).remove(); showToast('Ad Deleted');} }
+        if (action === 'toggle-task') { db.ref(`tasks/${id}/status`).once('value', s => { const newStatus = s.val() === 'active' ? 'inactive' : 'active'; db.ref(`tasks/${id}`).update({status: newStatus}); showToast(`Task ${newStatus}`); }); }
+        if (action === 'delete-task') { if(confirm('Are you sure?')) {db.ref(`tasks/${id}`).remove(); showToast('Task Deleted');} }
+        if (action === 'edit-balance') { editingUserId = id; document.getElementById('edit-balance-modal').style.display = 'flex'; }
+        if (action === 'toggle-block') { db.ref(`users/${id}/isBlocked`).once('value', s => { const newStatus = !s.val(); db.ref(`users/${id}`).update({isBlocked: newStatus}); showToast(`User ${newStatus ? 'Blocked' : 'Unblocked'}`); }); }
+    }
+
+    function handleUpdateBalance(e) { e.preventDefault(); const amount = parseFloat(document.getElementById('balance-change-amount').value); if (!editingUserId || isNaN(amount)) return; db.ref(`users/${editingUserId}/balance`).transaction(bal => (bal||0)+amount); showToast("Balance updated!", "success"); hideAllModals(); document.getElementById('edit-balance-form').reset(); editingUserId = null; }
+    function handleSaveTask(e) { e.preventDefault(); const title = document.getElementById('task-title').value, reward = parseFloat(document.getElementById('task-reward').value), link = document.getElementById('task-link').value; if (!title || !reward || !link) return; const newRef = db.ref('tasks').push(); newRef.set({ id: newRef.key, title, reward, link, status: 'inactive' }); showToast("Task added!", "success"); e.target.reset(); }
+    function handleSaveSettings(){ db.ref('settings').update({ adReward: parseFloat(document.getElementById('setting-ad-reward').value), referralCommission: parseInt(document.getElementById('setting-referral-commission').value), dailyAdsLimit: parseInt(document.getElementById('setting-daily-ads-limit').value), minWithdrawal: parseFloat(document.getElementById('setting-min-withdrawal').value) }); showToast("Settings saved!", "success"); }
+    window.hideAllModals = () => { document.querySelectorAll('.modal-backdrop').forEach(m => m.style.display = 'none'); }
+    
+    setupEventListeners();
+    listenToData();
+    showView('dashboard');
+});
+</script>
+</body>
+</html>
